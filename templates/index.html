@@ -1,30 +1,73 @@
 {% extends "base.html" %}
+{% import "_macros.html" as m %}
 {% block content %}
 <h1 class="mb-4">Auto Repair &amp; Vehicle Maintenance Tracker</h1>
-<div class="row g-3">
-  <div class="col-md-4">
-    <a href="{{ url_for('customers.index') }}" class="card text-decoration-none h-100">
-      <div class="card-body">
-        <h5 class="card-title">Customers</h5>
-        <p class="display-6 mb-0">{{ counts.customers }}</p>
-      </div>
-    </a>
+
+{% macro card(title, value, url, note=none, warn=false) %}
+<div class="col-6 col-lg-3">
+  <a href="{{ url }}" class="card text-decoration-none h-100{% if warn %} border-warning{% endif %}">
+    <div class="card-body">
+      <h2 class="h6 card-title text-muted">{{ title }}</h2>
+      <p class="display-6 mb-0">{{ value }}</p>
+      {% if note %}<p class="small text-muted mb-0">{{ note }}</p>{% endif %}
+    </div>
+  </a>
+</div>
+{% endmacro %}
+
+<div class="row g-3 mb-4">
+  {{ card('Upcoming appointments', counts.upcoming_appointments, url_for('appointments.index')) }}
+  {{ card('Open repair orders', counts.open_repairs, url_for('repairs.index')) }}
+  {{ card('Ready to invoice', counts.ready_to_invoice, url_for('repairs.index', status='Completed'),
+          note='Completed, no invoice yet', warn=counts.ready_to_invoice > 0) }}
+  {{ card('Unpaid invoices', counts.unpaid_invoices, url_for('invoices.index', status='Unpaid'),
+          note=(counts.outstanding|money) ~ ' outstanding', warn=counts.unpaid_invoices > 0) }}
+  {{ card('Customers', counts.customers, url_for('customers.index')) }}
+  {{ card('Vehicles', counts.vehicles, url_for('vehicles.index')) }}
+  {{ card('Low-stock parts', counts.low_stock_parts, url_for('parts.index', low='1'),
+          note=threshold ~ ' or fewer left', warn=counts.low_stock_parts > 0) }}
+  {{ card('Reports', '&rarr;'|safe, url_for('reports.index'), note='Revenue, workload, parts') }}
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <h2 class="h5 mb-0">Next appointments</h2>
+      <a href="{{ url_for('appointments.create') }}" class="btn btn-sm btn-primary">Schedule</a>
+    </div>
+    {% if upcoming %}
+    <table class="table table-sm bg-white">
+      <tbody>
+        {% for a in upcoming %}
+        <tr>
+          <td class="text-nowrap">{{ a.scheduled_at|when }}</td>
+          <td>{{ a.reason }}</td>
+          <td><a href="{{ url_for('vehicles.detail', vehicle_id=a.vehicle_id) }}">{{ a.model_year }} {{ a.make }} {{ a.model }}</a></td>
+          <td>{{ a.first_name }} {{ a.last_name }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="text-muted">Nothing scheduled.</p>
+    {% endif %}
   </div>
-  <div class="col-md-4">
-    <a href="{{ url_for('vehicles.index') }}" class="card text-decoration-none h-100">
-      <div class="card-body">
-        <h5 class="card-title">Vehicles</h5>
-        <p class="display-6 mb-0">{{ counts.vehicles }}</p>
-      </div>
-    </a>
-  </div>
-  <div class="col-md-4">
-    <a href="{{ url_for('repairs.index') }}" class="card text-decoration-none h-100">
-      <div class="card-body">
-        <h5 class="card-title">Open repairs</h5>
-        <p class="display-6 mb-0">{{ counts.open_repairs }}</p>
-      </div>
-    </a>
+  <div class="col-lg-5">
+    <h2 class="h5 mb-2">Low stock</h2>
+    {% if low_stock %}
+    <table class="table table-sm bg-white">
+      <tbody>
+        {% for p in low_stock %}
+        <tr>
+          <td>{{ p.part_name }}</td>
+          <td class="text-end"><span class="badge text-bg-{{ 'danger' if p.stock_quantity == 0 else 'warning' }}">{{ p.stock_quantity }} left</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="text-muted">All parts are stocked.</p>
+    {% endif %}
   </div>
 </div>
 {% endblock %}

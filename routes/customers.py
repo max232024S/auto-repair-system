@@ -2,13 +2,14 @@ import mysql.connector
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 
 import db
+import models
 from validation import validate_customer
 
 bp = Blueprint("customers", __name__, url_prefix="/customers")
 
 
 def _get_customer(customer_id):
-    customer = db.query("SELECT * FROM Customer WHERE customer_id = %s", (customer_id,), one=True)
+    customer = models.get_customer(customer_id)
     if customer is None:
         abort(404)
     return customer
@@ -16,26 +17,13 @@ def _get_customer(customer_id):
 
 @bp.route("/")
 def index():
-    customers = db.query(
-        """SELECT c.customer_id, c.first_name, c.last_name, c.email, c.phone,
-                  COUNT(v.vehicle_id) AS vehicle_count
-           FROM Customer AS c
-           LEFT JOIN Vehicle AS v ON v.customer_id = c.customer_id
-           GROUP BY c.customer_id, c.first_name, c.last_name, c.email, c.phone
-           ORDER BY c.last_name, c.first_name"""
-    )
-    return render_template("customers/index.html", customers=customers)
+    return render_template("customers/index.html", customers=models.list_customers())
 
 
 @bp.route("/<int:customer_id>")
 def detail(customer_id):
     customer = _get_customer(customer_id)
-    vehicles = db.query(
-        """SELECT vehicle_id, vin, make, model, year, mileage
-           FROM Vehicle WHERE customer_id = %s
-           ORDER BY year DESC""",
-        (customer_id,),
-    )
+    vehicles = models.list_vehicles(customer_id=customer_id)
     return render_template("customers/detail.html", customer=customer, vehicles=vehicles)
 
 
@@ -46,11 +34,7 @@ def create():
         values, errors = validate_customer(request.form)
         if not errors:
             try:
-                new_id = db.execute(
-                    """INSERT INTO Customer (first_name, last_name, email, phone)
-                       VALUES (%s, %s, %s, %s)""",
-                    (values["first_name"], values["last_name"], values["email"], values["phone"]),
-                )
+                new_id = models.create_customer(values)
             except mysql.connector.Error as err:
                 field, msg = db.describe_error(err)
                 errors[field or "_form"] = msg
@@ -70,12 +54,7 @@ def edit(customer_id):
         values, errors = validate_customer(request.form)
         if not errors:
             try:
-                db.execute(
-                    """UPDATE Customer
-                       SET first_name = %s, last_name = %s, email = %s, phone = %s
-                       WHERE customer_id = %s""",
-                    (values["first_name"], values["last_name"], values["email"], values["phone"], customer_id),
-                )
+                models.update_customer(customer_id, values)
             except mysql.connector.Error as err:
                 field, msg = db.describe_error(err)
                 errors[field or "_form"] = msg
@@ -92,7 +71,7 @@ def edit(customer_id):
 def delete(customer_id):
     _get_customer(customer_id)
     try:
-        db.execute("DELETE FROM Customer WHERE customer_id = %s", (customer_id,))
+        models.delete_customer(customer_id)
     except mysql.connector.Error as err:
         _, msg = db.describe_error(err)
         flash(msg, "error")

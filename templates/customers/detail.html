@@ -26,7 +26,7 @@
   <tbody>
     {% for v in vehicles %}
     <tr>
-      <td><a href="{{ url_for('vehicles.detail', vehicle_id=v.vehicle_id) }}">{{ v.year }} {{ v.make }} {{ v.model }}</a></td>
+      <td><a href="{{ url_for('vehicles.detail', vehicle_id=v.vehicle_id) }}">{{ v.model_year }} {{ v.make }} {{ v.model }}</a></td>
       <td><code>{{ v.vin }}</code></td>
       <td>{{ '{:,}'.format(v.mileage) }}</td>
     </tr>

@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Repair order #{{ repair.repair_id }}{% endblock %}
+{% block content %}
+{% set locked = repair.invoice_id is not none %}
+<div class="d-flex justify-content-between align-items-start mb-3 flex-wrap gap-2">
+  <div>
+    <h1 class="mb-1">Repair order #{{ repair.repair_id }} {{ m.status_badge(repair.status) }}</h1>
+    <p class="text-muted mb-0">{{ repair.description }}</p>
+  </div>
+  <div class="text-nowrap">
+    {% if not locked %}
+      <a href="{{ url_for('repairs.edit', repair_id=repair.repair_id) }}" class="btn btn-sm btn-outline-primary">Edit</a>
+      {% if not parts %}{{ m.delete_button(url_for('repairs.delete', repair_id=repair.repair_id), 'repair order') }}{% endif %}
+    {% endif %}
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-5">
+    <dl class="row bg-white border rounded p-3 mx-0">
+      <dt class="col-5">Vehicle</dt>
+      <dd class="col-7"><a href="{{ url_for('vehicles.detail', vehicle_id=repair.vehicle_id) }}">{{ repair.model_year }} {{ repair.make }} {{ repair.model }}</a>
+        <div class="small text-muted"><code>{{ repair.vin }}</code></div></dd>
+      <dt class="col-5">Customer</dt>
+      <dd class="col-7"><a href="{{ url_for('customers.detail', customer_id=repair.customer_id) }}">{{ repair.first_name }} {{ repair.last_name }}</a></dd>
+      <dt class="col-5">Mechanic</dt>
+      <dd class="col-7"><a href="{{ url_for('repairs.index', mechanic_id=repair.mechanic_id) }}">{{ repair.mechanic_first_name }} {{ repair.mechanic_last_name }}</a></dd>
+      <dt class="col-5">Appointment</dt>
+      <dd class="col-7">#{{ repair.appointment_id }}{% if appointment %} &middot; {{ appointment.scheduled_at|when }}<div class="small text-muted">{{ appointment.reason }}</div>{% endif %}</dd>
+      <dt class="col-5">Opened</dt><dd class="col-7">{{ repair.date_opened }}</dd>
+      <dt class="col-5">Completed</dt><dd class="col-7 mb-0">{{ repair.date_completed or '-' }}</dd>
+    </dl>
+
+    <div class="bg-white border rounded p-3">
+      <h2 class="h6">Invoice</h2>
+      {% if repair.invoice_id %}
+        <p class="mb-0">
+          <a href="{{ url_for('invoices.detail', invoice_id=repair.invoice_id) }}">Invoice #{{ repair.invoice_id }}</a>
+          {{ m.status_badge(repair.payment_status) }}
+        </p>
+      {% elif repair.status == 'Completed' %}
+        <p class="small text-muted">This repair is complete and hasn't been billed.</p>
+        {{ m.post_button(url_for('repairs.create_invoice', repair_id=repair.repair_id), 'Issue invoice for ' ~ (repair.total_cost|money), style='success') }}
+      {% else %}
+        <p class="small text-muted mb-0">An invoice can be issued once the repair is marked Completed.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <h2 class="h5">Parts used</h2>
+    {% if parts %}
+    <table class="table bg-white align-middle">
+      <thead><tr><th>Part</th><th class="text-end">Qty</th><th class="text-end">Price charged</th><th class="text-end">Line total</th><th></th></tr></thead>
+      <tbody>
+        {% for p in parts %}
+        <tr>
+          <td>{{ p.part_name }}</td>
+          <td class="text-end">{{ p.quantity_used }}</td>
+          <td class="text-end">{{ p.unit_price_at_use|money }}</td>
+          <td class="text-end">{{ p.line_total|money }}</td>
+          <td class="text-end">
+            {% if not locked %}
+            {{ m.post_button(url_for('repairs.remove_part', repair_id=repair.repair_id, part_id=p.part_id), 'Remove',
+                             style='outline-danger', confirm_text='Remove this part and return it to stock?') }}
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="text-muted">No parts recorded.</p>
+    {% endif %}
+
+    <table class="table table-sm w-auto ms-auto">
+      <tr><th class="text-end pe-4">Labor</th><td class="text-end">{{ repair.labor_cost|money }}</td></tr>
+      <tr><th class="text-end pe-4">Parts</th><td class="text-end">{{ repair.parts_total|money }}</td></tr>
+      <tr class="fw-bold"><th class="text-end pe-4">Total</th><td class="text-end">{{ repair.total_cost|money }}</td></tr>
+    </table>
+
+    {% if locked %}
+      <div class="alert alert-secondary small">This repair order has been invoiced, so its parts and details are locked. Void the (unpaid) invoice to change them.</div>
+    {% else %}
+    <form method="post" action="{{ url_for('repairs.add_part', repair_id=repair.repair_id) }}" class="bg-white border rounded p-3" novalidate>
+      <h3 class="h6">Add a part</h3>
+      {{ m.form_error(form_errors) }}
+      {% if part_options %}
+      <div class="row g-2 align-items-start">
+        <div class="col-sm-7">
+          <select name="part_id" class="form-select{% if form_errors.get('part_id') %} is-invalid{% endif %}" aria-label="Part" required>
+            <option value="">Choose a part...</option>
+            {% for p in part_options %}
+              <option value="{{ p.part_id }}" {% if form_values.get('part_id')|string == p.part_id|string %}selected{% endif %}>
+                {{ p.part_name }} &middot; {{ p.unit_price|money }} &middot; {{ p.stock_quantity }} in stock
+              </option>
+            {% endfor %}
+          </select>
+          {% if form_errors.get('part_id') %}<div class="invalid-feedback">{{ form_errors['part_id'] }}</div>{% endif %}
+        </div>
+        <div class="col-sm-2">
+          <input type="number" name="quantity" min="1" value="{{ form_values.get('quantity') or 1 }}" aria-label="Quantity"
+                 class="form-control{% if form_errors.get('quantity') %} is-invalid{% endif %}">
+          {% if form_errors.get('quantity') %}<div class="invalid-feedback">{{ form_errors['quantity'] }}</div>{% endif %}
+        </div>
+        <div class="col-sm-3"><button type="submit" class="btn btn-primary w-100">Add part</button></div>
+      </div>
+      <p class="small text-muted mt-2 mb-0">The part is charged at its current price and taken out of stock.</p>
+      {% else %}
+      <p class="text-muted mb-0">Every part is out of stock. <a href="{{ url_for('parts.index') }}">Restock inventory</a>.</p>
+      {% endif %}
+    </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

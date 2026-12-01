@@ -6,24 +6,71 @@
 {{ m.form_error(errors) }}
 {% if not vehicles %}
   <div class="alert alert-warning">Add a <a href="{{ url_for('vehicles.create') }}">vehicle</a> first.</div>
+{% elif not appointments %}
+  <div class="alert alert-warning">There are no open appointments to attach a repair order to. Every repair order needs its own appointment.</div>
 {% endif %}
-<form method="post" class="bg-white p-4 rounded border" style="max-width: 600px" novalidate>
+<form method="post" class="bg-white p-4 rounded border" style="max-width: 700px" novalidate>
   {{ m.select('vehicle_id', 'Vehicle', values, errors, vehicles, placeholder='Choose a vehicle...') }}
-  {{ m.input('description', 'Description', values, errors, maxlength=255) }}
-  <div class="row">
-    <div class="col-md-6">{{ m.input('repair_date', 'Repair date', values, errors, type='date') }}</div>
-    <div class="col-md-6">{{ m.input('cost', 'Cost ($)', values, errors, type='number', extra='min="0" step="0.01"') }}</div>
-  </div>
+
+  {# Hand-written (not the macro) so each option carries its vehicle for filtering below. #}
   <div class="mb-3">
-    <label for="status" class="form-label">Status</label>
-    <select id="status" name="status" class="form-select{% if errors.get('status') %} is-invalid{% endif %}">
-      {% for s in statuses %}
-        <option value="{{ s }}" {% if values.get('status') == s %}selected{% endif %}>{{ s }}</option>
+    <label for="appointment_id" class="form-label">Appointment</label>
+    <select id="appointment_id" name="appointment_id" required
+            class="form-select{% if errors.get('appointment_id') %} is-invalid{% endif %}">
+      <option value="">Choose an appointment...</option>
+      {% for a in appointments %}
+        <option value="{{ a.appointment_id }}" data-vehicle-id="{{ a.vehicle_id }}"
+          {% if values.get('appointment_id') is not none and values.get('appointment_id')|string == a.appointment_id|string %}selected{% endif %}>
+          #{{ a.appointment_id }} &middot; {{ a.scheduled_at.strftime('%Y-%m-%d %H:%M') }} &middot; {{ a.reason }}
+          ({{ a.model_year }} {{ a.make }} {{ a.model }}, {{ a.status }})
+        </option>
       {% endfor %}
     </select>
-    {% if errors.get('status') %}<div class="invalid-feedback">{{ errors['status'] }}</div>{% endif %}
+    <div class="form-text">Only appointments for the selected vehicle are shown.</div>
+    {% if errors.get('appointment_id') %}<div class="invalid-feedback">{{ errors['appointment_id'] }}</div>{% endif %}
+  </div>
+
+  {{ m.select('mechanic_id', 'Mechanic', values, errors, mechanics, placeholder='Choose a mechanic...') }}
+  {{ m.input('description', 'Description', values, errors, maxlength=500) }}
+
+  <div class="row">
+    <div class="col-md-6">
+      <div class="mb-3">
+        <label for="status" class="form-label">Status</label>
+        <select id="status" name="status" class="form-select{% if errors.get('status') %} is-invalid{% endif %}">
+          {% for s in statuses %}
+            <option value="{{ s }}" {% if values.get('status') == s %}selected{% endif %}>{{ s }}</option>
+          {% endfor %}
+        </select>
+        {% if errors.get('status') %}<div class="invalid-feedback">{{ errors['status'] }}</div>{% endif %}
+      </div>
+    </div>
+    <div class="col-md-6">{{ m.input('labor_cost', 'Labor cost ($)', values, errors, type='number', extra='min="0" step="0.01"') }}</div>
+  </div>
+  <div class="row">
+    <div class="col-md-6">{{ m.input('date_opened', 'Date opened', values, errors, type='date') }}</div>
+    <div class="col-md-6">{{ m.input('date_completed', 'Date completed', values, errors, type='date', required=False) }}</div>
   </div>
   <button type="submit" class="btn btn-primary">Save</button>
   <a href="{{ cancel_url }}" class="btn btn-link">Cancel</a>
 </form>
+
+<script>
+  // Show only the appointments belonging to the chosen vehicle. The server
+  // re-checks this, so it's a convenience, not the rule itself.
+  (function () {
+    var vehicle = document.getElementById("vehicle_id");
+    var appt = document.getElementById("appointment_id");
+    function filter() {
+      Array.prototype.forEach.call(appt.options, function (opt) {
+        if (!opt.value) return;
+        var match = !vehicle.value || opt.dataset.vehicleId === vehicle.value;
+        opt.hidden = !match;
+        if (!match && opt.selected) appt.value = "";
+      });
+    }
+    vehicle.addEventListener("change", filter);
+    filter();
+  })();
+</script>
 {% endblock %}

@@ -42,7 +42,17 @@
 </form>
 {% endmacro %}
 
+{# A one-click POST button, optionally with a confirm() prompt and hidden fields. #}
+{% macro post_button(action, label, style="outline-secondary", confirm_text=none, fields={}) %}
+<form method="post" action="{{ action }}" class="d-inline"
+      {% if confirm_text %}onsubmit="return confirm('{{ confirm_text }}');"{% endif %}>
+  {% for name, value in fields.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+  <button type="submit" class="btn btn-sm btn-{{ style }}">{{ label }}</button>
+</form>
+{% endmacro %}
 {% macro status_badge(status) %}
-  {% set color = {'Pending': 'secondary', 'In Progress': 'warning', 'Completed': 'success'}.get(status, 'light') %}
+  {% set color = {'Pending': 'secondary', 'In Progress': 'warning', 'Completed': 'success',
+                  'Scheduled': 'primary', 'Canceled': 'dark',
+                  'Unpaid': 'danger', 'Paid': 'success'}.get(status, 'light') %}
   <span class="badge text-bg-{{ color }}">{{ status }}</span>
 {% endmacro %}

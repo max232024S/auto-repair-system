@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<h1 class="mb-3">{{ title }}</h1>
+{{ m.form_error(errors) }}
+{% if not vehicles %}
+  <div class="alert alert-warning">Add a <a href="{{ url_for('vehicles.create') }}">vehicle</a> first.</div>
+{% endif %}
+<form method="post" class="bg-white p-4 rounded border" style="max-width: 600px" novalidate>
+  {{ m.select('vehicle_id', 'Vehicle', values, errors, vehicles, placeholder='Choose a vehicle...') }}
+  <div class="row">
+    <div class="col-md-7">{{ m.input('scheduled_at', 'Date and time', values, errors, type='datetime-local') }}</div>
+    <div class="col-md-5">
+      <div class="mb-3">
+        <label for="status" class="form-label">Status</label>
+        <select id="status" name="status" class="form-select{% if errors.get('status') %} is-invalid{% endif %}">
+          {% for s in statuses %}
+            <option value="{{ s }}" {% if values.get('status') == s %}selected{% endif %}>{{ s }}</option>
+          {% endfor %}
+        </select>
+        {% if errors.get('status') %}<div class="invalid-feedback">{{ errors['status'] }}</div>{% endif %}
+      </div>
+    </div>
+  </div>
+  {{ m.input('reason', 'Reason for visit', values, errors, maxlength=255) }}
+  <button type="submit" class="btn btn-primary">Save</button>
+  <a href="{{ cancel_url }}" class="btn btn-link">Cancel</a>
+</form>
+{% endblock %}

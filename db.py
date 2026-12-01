@@ -5,6 +5,7 @@ On Railway, either set DB_* vars yourself or reference the MySQL service's
 MYSQL* vars, which are used as a fallback.
 """
 import os
+import re
 from contextlib import contextmanager
 
 import mysql.connector
@@ -69,6 +70,16 @@ def execute(sql, params=None):
         conn.close()
 
 
+_FK_LABELS = {
+    "customer_id": "customer",
+    "vehicle_id": "vehicle",
+    "mechanic_id": "mechanic",
+    "appointment_id": "appointment",
+    "repair_id": "repair order",
+    "part_id": "part",
+}
+
+
 def describe_error(err):
     """Turn a known MySQL constraint error into (field, friendly_message).
 
@@ -82,14 +93,19 @@ def describe_error(err):
             return "email", "That email is already in use by another customer."
         if "vin" in msg:
             return "vin", "A vehicle with that VIN already exists."
+        if "appointment_id" in msg:
+            return "appointment_id", "That appointment already has a repair order."
+        if "invoice.repair_id" in msg:
+            return None, "This repair order already has an invoice."
         return None, "That record already exists."
     if err.errno == 1451:  # delete blocked by a foreign key (ON DELETE RESTRICT)
         return None, "Can't delete this because other records still reference it. Delete those first."
     if err.errno == 1452:  # insert/update points at a row that doesn't exist
-        if "customer_id" in msg:
-            return "customer_id", "That customer doesn't exist."
-        if "vehicle_id" in msg:
-            return "vehicle_id", "That vehicle doesn't exist."
+        # MySQL names the failing column: ... FOREIGN KEY (`mechanic_id`) REFERENCES ...
+        match = re.search(r"foreign key \(`(\w+)`\)", msg)
+        column = match.group(1) if match else None
+        if column in _FK_LABELS:
+            return column, f"That {_FK_LABELS[column]} doesn't exist."
         return None, "A referenced record doesn't exist."
     if err.errno == 3819:  # CHECK constraint failed
         return None, "A value failed a database check. Double check the numbers you entered."

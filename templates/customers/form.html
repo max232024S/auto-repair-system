@@ -9,7 +9,7 @@
     <div class="col-md-6">{{ m.input('first_name', 'First name', values, errors, maxlength=50) }}</div>
     <div class="col-md-6">{{ m.input('last_name', 'Last name', values, errors, maxlength=50) }}</div>
   </div>
-  {{ m.input('email', 'Email', values, errors, type='email', maxlength=100) }}
+  {{ m.input('email', 'Email', values, errors, type='email', maxlength=255) }}
   {{ m.input('phone', 'Phone', values, errors, type='tel', required=False, maxlength=20) }}
   <button type="submit" class="btn btn-primary">Save</button>
   <a href="{{ cancel_url }}" class="btn btn-link">Cancel</a>
