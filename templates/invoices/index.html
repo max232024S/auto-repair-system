@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Invoices{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <h1 class="mb-0">Invoices</h1>
+  {% if outstanding %}<div class="fs-5">Outstanding: <strong class="text-danger">{{ outstanding|money }}</strong></div>{% endif %}
+</div>
+
+<ul class="nav nav-pills mb-3">
+  <li class="nav-item"><a class="nav-link {% if not current_status %}active{% endif %}" href="{{ url_for('invoices.index') }}">All</a></li>
+  {% for s in statuses %}
+  <li class="nav-item"><a class="nav-link {% if current_status == s %}active{% endif %}" href="{{ url_for('invoices.index', status=s) }}">{{ s }}</a></li>
+  {% endfor %}
+</ul>
+
+{% if invoices %}
+<table class="table table-hover bg-white align-middle">
+  <thead><tr><th>Invoice</th><th>Issued</th><th>Customer</th><th>Vehicle</th><th>Work</th>
+             <th class="text-end">Labor</th><th class="text-end">Parts</th><th class="text-end">Total</th><th>Status</th></tr></thead>
+  <tbody>
+    {% for i in invoices %}
+    <tr>
+      <td><a href="{{ url_for('invoices.detail', invoice_id=i.invoice_id) }}">#{{ i.invoice_id }}</a></td>
+      <td class="text-nowrap">{{ i.issue_date }}</td>
+      <td><a href="{{ url_for('customers.detail', customer_id=i.customer_id) }}">{{ i.first_name }} {{ i.last_name }}</a></td>
+      <td>{{ i.model_year }} {{ i.make }} {{ i.model }}</td>
+      <td><a href="{{ url_for('repairs.detail', repair_id=i.repair_id) }}">{{ i.description }}</a></td>
+      <td class="text-end">{{ i.labor_cost|money }}</td>
+      <td class="text-end">{{ i.parts_total|money }}</td>
+      <td class="text-end fw-semibold">{{ i.total_cost|money }}</td>
+      <td>{{ m.status_badge(i.payment_status) }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="text-muted">No invoices here.</p>
+{% endif %}
+<p class="small text-muted">Invoices are issued from a completed repair order's page.</p>
+{% endblock %}

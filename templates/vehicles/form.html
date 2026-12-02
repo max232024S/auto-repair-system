@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<h1 class="mb-3">{{ title }}</h1>
+{{ m.form_error(errors) }}
+{% if not customers %}
+  <div class="alert alert-warning">Add a <a href="{{ url_for('customers.create') }}">customer</a> first. Every vehicle needs an owner.</div>
+{% endif %}
+<form method="post" class="bg-white p-4 rounded border" style="max-width: 600px" novalidate>
+  {{ m.select('customer_id', 'Owner', values, errors, customers, placeholder='Choose an owner...') }}
+  {{ m.input('vin', 'VIN', values, errors, maxlength=17, extra='style="text-transform: uppercase"') }}
+  <div class="d-flex align-items-center gap-2 mb-3" style="margin-top: -0.5rem">
+    <button type="button" id="vin-lookup" class="btn btn-sm btn-outline-secondary">Look up VIN</button>
+    <span id="vin-status" class="small" role="status"></span>
+  </div>
+  <div class="row">
+    <div class="col-md-6">{{ m.input('make', 'Make', values, errors, maxlength=50) }}</div>
+    <div class="col-md-6">{{ m.input('model', 'Model', values, errors, maxlength=50) }}</div>
+  </div>
+  <div class="row">
+    <div class="col-md-6">{{ m.input('model_year', 'Model year', values, errors, type='number', extra='min="1886"') }}</div>
+    <div class="col-md-6">{{ m.input('mileage', 'Mileage', values, errors, type='number', required=False, extra='min="0"') }}</div>
+  </div>
+  <button type="submit" class="btn btn-primary">Save</button>
+  <a href="{{ cancel_url }}" class="btn btn-link">Cancel</a>
+</form>
+
+<script>
+  // Fill make / model / year from the NHTSA vPIC database (via /api/vin/<vin>).
+  (function () {
+    var button = document.getElementById("vin-lookup");
+    var status = document.getElementById("vin-status");
+    function show(text, ok) {
+      status.textContent = text;
+      status.className = "small " + (ok ? "text-success" : "text-danger");
+    }
+    button.addEventListener("click", function () {
+      var vin = document.getElementById("vin").value.trim().toUpperCase();
+      button.disabled = true;
+      show("Looking up...", true);
+      fetch("{{ url_for('api.decode_vin', vin='X')[:-1] }}" + encodeURIComponent(vin))
+        .then(function (r) { return r.json().then(function (body) { return { ok: r.ok, body: body }; }); })
+        .then(function (res) {
+          if (!res.ok) { show(res.body.error || "Lookup failed.", false); return; }
+          var filled = [];
+          [["make", "make"], ["model", "model"], ["model_year", "model_year"]].forEach(function (pair) {
+            var value = res.body[pair[1]];
+            if (value) { document.getElementById(pair[0]).value = value; filled.push(value); }
+          });
+          show(filled.length ? "Found: " + filled.join(" ") + ". Check before saving." : "No details found for that VIN.", filled.length > 0);
+        })
+        .catch(function () { show("Lookup failed. Enter the details by hand.", false); })
+        .finally(function () { button.disabled = false; });
+    });
+  })();
+</script>
+{% endblock %}

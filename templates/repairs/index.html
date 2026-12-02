@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Repair orders{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1>Repair orders{% if mechanic %} <small class="text-muted fs-5">for {{ mechanic.first_name }} {{ mechanic.last_name }}</small>{% endif %}</h1>
+  <a href="{{ url_for('repairs.create') }}" class="btn btn-primary">Add repair order</a>
+</div>
+
+{% set mech_arg = {'mechanic_id': mechanic.mechanic_id} if mechanic else {} %}
+<ul class="nav nav-pills mb-3">
+  <li class="nav-item"><a class="nav-link {% if not current_status %}active{% endif %}" href="{{ url_for('repairs.index', **mech_arg) }}">All</a></li>
+  {% for s in statuses %}
+  <li class="nav-item"><a class="nav-link {% if current_status == s %}active{% endif %}" href="{{ url_for('repairs.index', status=s, **mech_arg) }}">{{ s }}</a></li>
+  {% endfor %}
+  {% if mechanic %}<li class="nav-item ms-auto"><a class="nav-link" href="{{ url_for('repairs.index', status=current_status) }}">Show all mechanics</a></li>{% endif %}
+</ul>
+
+{% if repairs %}
+<table class="table table-hover bg-white align-middle">
+  <thead>
+    <tr><th>#</th><th>Opened</th><th>Description</th><th>Vehicle</th><th>Customer</th><th>Mechanic</th><th>Status</th>
+        <th class="text-end">Total</th><th>Invoice</th></tr>
+  </thead>
+  <tbody>
+    {% for r in repairs %}
+    <tr>
+      <td><a href="{{ url_for('repairs.detail', repair_id=r.repair_id) }}">{{ r.repair_id }}</a></td>
+      <td class="text-nowrap">{{ r.date_opened }}</td>
+      <td><a href="{{ url_for('repairs.detail', repair_id=r.repair_id) }}">{{ r.description }}</a></td>
+      <td><a href="{{ url_for('vehicles.detail', vehicle_id=r.vehicle_id) }}">{{ r.model_year }} {{ r.make }} {{ r.model }}</a></td>
+      <td><a href="{{ url_for('customers.detail', customer_id=r.customer_id) }}">{{ r.first_name }} {{ r.last_name }}</a></td>
+      <td>{{ r.mechanic_first_name }} {{ r.mechanic_last_name }}</td>
+      <td>{{ m.status_badge(r.status) }}</td>
+      <td class="text-end">{{ r.total_cost|money }}</td>
+      <td>
+        {% if r.invoice_id %}
+          <a href="{{ url_for('invoices.detail', invoice_id=r.invoice_id) }}">#{{ r.invoice_id }}</a> {{ m.status_badge(r.payment_status) }}
+        {% elif r.status == 'Completed' %}
+          <a href="{{ url_for('repairs.detail', repair_id=r.repair_id) }}" class="badge text-bg-warning text-decoration-none">Ready to bill</a>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="text-muted">No repair orders found.</p>
+{% endif %}
+{% endblock %}

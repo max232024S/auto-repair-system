@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Appointments{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1>Appointments</h1>
+  <a href="{{ url_for('appointments.create') }}" class="btn btn-primary">Schedule appointment</a>
+</div>
+
+<ul class="nav nav-pills mb-3">
+  {% for key, (label, _) in views.items() %}
+  <li class="nav-item"><a class="nav-link {% if current_view == key %}active{% endif %}" href="{{ url_for('appointments.index', view=key) }}">{{ label }}</a></li>
+  {% endfor %}
+</ul>
+
+{% if appointments %}
+<table class="table table-hover bg-white align-middle">
+  <thead><tr><th>When</th><th>Reason</th><th>Vehicle</th><th>Customer</th><th>Status</th><th>Repair order</th><th></th></tr></thead>
+  <tbody>
+    {% for a in appointments %}
+    <tr>
+      <td class="text-nowrap">{{ a.scheduled_at|when }}</td>
+      <td>{{ a.reason }}</td>
+      <td><a href="{{ url_for('vehicles.detail', vehicle_id=a.vehicle_id) }}">{{ a.model_year }} {{ a.make }} {{ a.model }}</a></td>
+      <td><a href="{{ url_for('customers.detail', customer_id=a.customer_id) }}">{{ a.first_name }} {{ a.last_name }}</a>
+          {% if a.phone %}<div class="small text-muted">{{ a.phone }}</div>{% endif %}</td>
+      <td>{{ m.status_badge(a.status) }}</td>
+      <td>
+        {% if a.repair_id %}
+          <a href="{{ url_for('repairs.detail', repair_id=a.repair_id) }}">#{{ a.repair_id }}</a>
+        {% elif a.status != 'Canceled' %}
+          <a href="{{ url_for('repairs.create', vehicle_id=a.vehicle_id, appointment_id=a.appointment_id) }}"
+             class="btn btn-sm btn-outline-success">Open repair</a>
+        {% endif %}
+      </td>
+      <td class="text-end text-nowrap">
+        <a href="{{ url_for('appointments.edit', appointment_id=a.appointment_id) }}" class="btn btn-sm btn-outline-primary">Edit</a>
+        {% if a.status == 'Scheduled' and not a.repair_id %}
+          {{ m.post_button(url_for('appointments.cancel', appointment_id=a.appointment_id), 'Cancel',
+                           style='outline-warning', confirm_text='Cancel this appointment?') }}
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="text-muted">No appointments here.</p>
+{% endif %}
+{% endblock %}

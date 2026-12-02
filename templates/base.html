@@ -16,8 +16,15 @@
       </button>
       <div class="collapse navbar-collapse" id="nav">
         <ul class="navbar-nav ms-auto">
-          {# Links get added here as each blueprint/route lands #}
-          <li class="nav-item"><a class="nav-link" href="{{ url_for('index') }}">Home</a></li>
+          {% for endpoint, label in [('appointments.index', 'Appointments'), ('repairs.index', 'Repairs'),
+                                     ('invoices.index', 'Invoices'), ('customers.index', 'Customers'),
+                                     ('vehicles.index', 'Vehicles'), ('parts.index', 'Parts'),
+                                     ('mechanics.index', 'Mechanics'), ('reports.index', 'Reports')] %}
+          <li class="nav-item">
+            <a class="nav-link {% if request.blueprint == endpoint.split('.')[0] %}active{% endif %}"
+               href="{{ url_for(endpoint) }}">{{ label }}</a>
+          </li>
+          {% endfor %}
         </ul>
       </div>
     </div>

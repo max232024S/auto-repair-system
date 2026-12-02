@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Parts inventory{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1>Parts inventory</h1>
+  <a href="{{ url_for('parts.create') }}" class="btn btn-primary">Add part</a>
+</div>
+
+<ul class="nav nav-pills mb-3">
+  <li class="nav-item"><a class="nav-link {% if not low %}active{% endif %}" href="{{ url_for('parts.index') }}">All parts</a></li>
+  <li class="nav-item"><a class="nav-link {% if low %}active{% endif %}" href="{{ url_for('parts.index', low='1') }}">Low stock ({{ threshold }} or fewer)</a></li>
+</ul>
+
+{% if parts %}
+<table class="table table-hover bg-white align-middle">
+  <thead><tr><th>Part</th><th class="text-end">Unit price</th><th class="text-end">In stock</th><th class="text-end">Used to date</th><th>Restock</th><th></th></tr></thead>
+  <tbody>
+    {% for p in parts %}
+    <tr>
+      <td>{{ p.part_name }}</td>
+      <td class="text-end">{{ p.unit_price|money }}</td>
+      <td class="text-end">
+        {% if p.stock_quantity <= threshold %}
+          <span class="badge text-bg-{{ 'danger' if p.stock_quantity == 0 else 'warning' }}">{{ p.stock_quantity }}</span>
+        {% else %}{{ p.stock_quantity }}{% endif %}
+      </td>
+      <td class="text-end">{{ p.total_used }}</td>
+      <td>
+        <form method="post" action="{{ url_for('parts.restock', part_id=p.part_id) }}" class="d-flex gap-1" style="max-width: 160px">
+          <input type="number" name="quantity" min="1" value="10" class="form-control form-control-sm" aria-label="Quantity to add">
+          <button type="submit" class="btn btn-sm btn-outline-success">Add</button>
+        </form>
+      </td>
+      <td class="text-end text-nowrap">
+        <a href="{{ url_for('parts.edit', part_id=p.part_id) }}" class="btn btn-sm btn-outline-primary">Edit</a>
+        {% if p.total_used == 0 %}{{ m.delete_button(url_for('parts.delete', part_id=p.part_id), 'part') }}{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="text-muted">{{ 'No parts are low on stock.' if low else 'No parts yet.' }}</p>
+{% endif %}
+{% endblock %}
