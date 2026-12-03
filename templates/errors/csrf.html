@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Please try again{% endblock %}
+{% block content %}
+<h1 class="h3">That form expired</h1>
+<p>For security, each form carries a one-time token tied to your session. It was missing or out of date,
+   usually because the page was open for a long time or you signed in again in another tab.</p>
+<p>Go back, reload the page, and submit again. Nothing was changed.</p>
+<a class="btn btn-primary" href="{{ url_for('index') }}">Back to dashboard</a>
+{% endblock %}

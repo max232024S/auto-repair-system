@@ -3,7 +3,7 @@ from datetime import datetime
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 
 import models
-from routes.helpers import try_action, try_save
+from routes.helpers import back_url, try_action, try_save
 from validation import APPOINTMENT_STATUSES, validate_appointment
 
 bp = Blueprint("appointments", __name__, url_prefix="/appointments")
@@ -81,7 +81,7 @@ def edit(appointment_id):
 def cancel(appointment_id):
     _get(appointment_id)
     try_action(lambda: models.cancel_appointment(appointment_id), "Appointment canceled.")
-    return redirect(request.referrer or url_for(".index"))
+    return redirect(back_url(url_for(".index")))
 
 
 @bp.route("/<int:appointment_id>/delete", methods=["POST"])

@@ -4,7 +4,7 @@
 {% block content %}
 <h1 class="mb-3">{{ title }}</h1>
 {{ m.form_error(errors) }}
-<form method="post" class="bg-white p-4 rounded border" style="max-width: 600px" novalidate>
+<form method="post" class="bg-white p-4 rounded border" style="max-width: 600px" novalidate>{{ csrf_field() }}
   {{ m.input('part_name', 'Part name', values, errors, maxlength=100) }}
   <div class="row">
     <div class="col-md-6">{{ m.input('unit_price', 'Unit price ($)', values, errors, type='number', extra='min="0" step="0.01"') }}</div>

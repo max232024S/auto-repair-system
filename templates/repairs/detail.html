@@ -83,7 +83,7 @@
     {% if locked %}
       <div class="alert alert-secondary small">This repair order has been invoiced, so its parts and details are locked. Void the (unpaid) invoice to change them.</div>
     {% else %}
-    <form method="post" action="{{ url_for('repairs.add_part', repair_id=repair.repair_id) }}" class="bg-white border rounded p-3" novalidate>
+    <form method="post" action="{{ url_for('repairs.add_part', repair_id=repair.repair_id) }}" class="bg-white border rounded p-3" novalidate>{{ csrf_field() }}
       <h3 class="h6">Add a part</h3>
       {{ m.form_error(form_errors) }}
       {% if part_options %}

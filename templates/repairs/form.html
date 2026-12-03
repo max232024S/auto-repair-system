@@ -9,7 +9,7 @@
 {% elif not appointments %}
   <div class="alert alert-warning">There are no open appointments to attach a repair order to. Every repair order needs its own appointment.</div>
 {% endif %}
-<form method="post" class="bg-white p-4 rounded border" style="max-width: 700px" novalidate>
+<form method="post" class="bg-white p-4 rounded border" style="max-width: 700px" novalidate>{{ csrf_field() }}
   {{ m.select('vehicle_id', 'Vehicle', values, errors, vehicles, placeholder='Choose a vehicle...') }}
 
   {# Hand-written (not the macro) so each option carries its vehicle for filtering below. #}

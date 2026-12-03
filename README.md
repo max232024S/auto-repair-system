@@ -1,101 +1,187 @@
 # Auto Repair & Vehicle Maintenance Tracker
 
-Flask + MySQL app for an auto repair shop: appointments, repair orders, parts inventory, invoicing, and reports.
+Flask + MySQL app for an auto repair shop: customers, vehicles, appointments,
+mechanics, repair orders, parts inventory, invoicing, and reports. CS 4604 project.
 
-## Local setup
+**Live demo:** _add the Railway URL here after deploying_ (staff password shared separately)
 
-MySQL 8.0.16+ is recommended. The SQL files implement the full eight-table
-schema from the conceptual/logical design:
+## Database
 
-| Table | Purpose | Key relationships |
+Eight tables in MySQL 8.0.16+ (`sql/schema.sql`):
+
+| Table | Purpose | Key relationships and constraints |
 |---|---|---|
-| `customer` | Vehicle owners | unique `email` |
-| `vehicle` | Customer vehicles | -> `customer`; unique `vin` |
-| `appointment` | Scheduled visits (`Scheduled` / `Canceled` / `Completed`) | -> `vehicle` |
+| `customer` | Vehicle owners | `email` UNIQUE |
+| `vehicle` | Customer vehicles | FK -> `customer`; `vin` UNIQUE; CHECK year 1886-2100, mileage >= 0 |
+| `appointment` | Scheduled visits (`Scheduled` / `Canceled` / `Completed`) | FK -> `vehicle` |
 | `mechanic` | Shop staff | |
-| `repair_order` | Work done on a vehicle (`Pending` / `In Progress` / `Completed`) | -> `vehicle`, `mechanic`, `appointment` (unique: one repair per appointment) |
-| `part` | Inventory with current price and stock | |
-| `repair_part` | Parts used on a repair, at the price charged then | key (`repair_id`, `part_id`) |
-| `invoice` | One per repair order (`Paid` / `Unpaid`) | -> `repair_order` (unique) |
+| `repair_order` | Work done on a vehicle (`Pending` / `In Progress` / `Completed`) | FK -> `vehicle`, `mechanic`, `appointment`; `appointment_id` UNIQUE (one repair per appointment); CHECK labor >= 0 |
+| `part` | Inventory: current price and stock | CHECK price >= 0, stock >= 0 |
+| `repair_part` | Parts used on a repair (many-to-many `repair_order` <-> `part`), at the price charged then | PK (`repair_id`, `part_id`); FKs to both |
+| `invoice` | One per repair order (`Unpaid` / `Paid`) | FK -> `repair_order`; `repair_id` UNIQUE |
 
-Invoice total = `labor_cost` + sum of `quantity_used * unit_price_at_use`.
+Relationships: a customer owns many vehicles; a vehicle has many appointments
+and repair orders; a mechanic works many repair orders; each repair order
+belongs to exactly one appointment, vehicle and mechanic; each repair order
+has at most one invoice. Every foreign key is `ON DELETE RESTRICT`, so records
+with history can't be deleted out from under other rows.
 
-1. Create a Python virtual environment and install dependencies:
+**Invoice total = `labor_cost` + SUM(`quantity_used` x `unit_price_at_use`).**
+The total is calculated by query rather than stored, so it can't drift from
+its parts lines. `unit_price_at_use` is copied from `part.unit_price` when a
+part is used, so later price changes never alter past repairs or invoices.
 
+**Sample data** (`sql/seed.sql`) is entirely synthetic: invented names,
+`example.com` emails, `555-01xx` phone numbers, and made-up VINs. Part prices
+are rough retail estimates. No real customer information is used anywhere.
+
+## Local setup (Windows and Linux/macOS)
+
+You need Python 3.10+ and MySQL 8.0.16+ running locally.
+
+**1. Get the code and install dependencies**
+
+Windows (PowerShell):
 ```powershell
 python -m venv venv
 venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 Copy-Item .env.example .env
 ```
 
-On Mac/Linux, use `source venv/bin/activate` and `cp .env.example .env`.
+Linux / macOS:
+```bash
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements-dev.txt
+cp .env.example .env
+```
 
-2. Start MySQL and **for a NEW database only**, from the MySQL command-line
-client while located in the repository root, run:
+Then edit `.env` with your MySQL credentials. Keep `FLASK_DEBUG=1` locally.
+`.env` is in `.gitignore` and must never be committed.
+
+**2. Create the database (new, empty database only)**
+
+Either from the MySQL command-line client, in the repository root:
 
 ```sql
 SOURCE sql/schema.sql;
 SOURCE sql/seed.sql;
 ```
 
-`schema.sql` creates `auto_repair_db` if needed, then creates the eight
-tables. It is for a **fresh, empty** database: it fails if the tables already
-exist and does not migrate them. If you have the old three-table Sprint 1
-database (`Customer` / `Vehicle` / `Repair`), back it up and recreate it:
+or with the Python helper, which uses the connection settings in `.env`
+(create the empty database first: `CREATE DATABASE auto_repair_db;`):
 
-```sql
-DROP DATABASE auto_repair_db;   -- after backing up with mysqldump
-SOURCE sql/schema.sql;
-SOURCE sql/seed.sql;
+```bash
+python scripts/init_db.py           # tables + sample data
+python scripts/init_db.py --check   # show which tables exist and their row counts
 ```
 
-`seed.sql` uses fixed IDs, so run it only once on an empty database.
+Both refuse to run over existing tables. **Don't run them against a database
+you've already populated**; they're for a fresh database. `seed.sql` uses fixed
+IDs, so it loads once.
 
-3. Create the application's MySQL account (as a privileged MySQL user):
-
-```sql
-CREATE USER IF NOT EXISTS 'auto_repair_app'@'localhost'
-    IDENTIFIED BY 'SET_A_STRONG_LOCAL_PASSWORD';
-GRANT SELECT, INSERT, UPDATE, DELETE
-    ON auto_repair_db.* TO 'auto_repair_app'@'localhost';
-```
-
-Replace the password before running. If this account already exists, use your
-existing password rather than assuming the command changed it. Set `.env` with
-`DB_NAME=auto_repair_db`, `DB_USER=auto_repair_app`, and that password. `.env`
-is ignored by Git and must never be committed.
-
-4. To run read-only reports and rollback-protected CRUD tests, sign in with an
-account that has SELECT/INSERT/UPDATE/DELETE privileges and run:
+**3. (Recommended) Use a limited MySQL account for the app**
 
 ```sql
-SOURCE sql/queries.sql;
+CREATE USER IF NOT EXISTS 'auto_repair_app'@'localhost' IDENTIFIED BY 'SET_A_STRONG_LOCAL_PASSWORD';
+GRANT SELECT, INSERT, UPDATE, DELETE ON auto_repair_db.* TO 'auto_repair_app'@'localhost';
 ```
 
-The test transaction rolls back its writes, although MySQL AUTO_INCREMENT
-counters may still advance. Do not run these scripts on production data.
+Put that user and password in `.env` (`DB_USER`, `DB_PASSWORD`).
 
-5. Launch Flask:
+**4. Run it**
 
-```powershell
+```bash
 python app.py
 ```
 
-Open http://localhost:5000 and check http://localhost:5000/health. It should
-return `"database": "connected"` if your configuration works.
+Open http://localhost:5000. http://localhost:5000/health should return
+`"database": "connected"`. With `FLASK_DEBUG=1` and `STAFF_PASSWORD` empty, the
+sign-in page is skipped; set `STAFF_PASSWORD` in `.env` to try sign-in locally.
 
-**Important:** `localhost` means the same machine as Flask. Your teammate can
-run the schema and seed scripts on their own local MySQL installation; they
-do not automatically connect to your local database.
+`sql/queries.sql` has example reporting queries and a rolled-back CRUD test
+you can run from the MySQL client.
+
+## Running the automated tests
+
+The tests run against a **separate database, `auto_repair_test`**, which they
+create, empty and reload from `sql/schema.sql` + `sql/seed.sql` for every test.
+They never connect to `DB_NAME`, and refuse to run if the test database name
+doesn't contain "test" or matches `DB_NAME`.
+
+The test account needs permission to create that database. Easiest is your
+MySQL root login, set in `.env`:
+
+```
+TEST_DB_USER=root
+TEST_DB_PASSWORD=your-root-password
+```
+
+(Or create the database yourself and grant your app user access:
+`CREATE DATABASE auto_repair_test; GRANT ALL ON auto_repair_test.* TO 'auto_repair_app'@'localhost';`
+and set `TEST_DB_USER` to that user.)
+
+Then, from the repository root with the virtual environment active:
+
+```bash
+python -m pytest            # everything (~15 seconds)
+python -m pytest -v         # list each test
+python -m pytest tests/test_parts_inventory.py   # one file
+```
+
+What's covered (111 tests):
+
+| File | Business rules |
+|---|---|
+| `test_customers_vehicles.py` | create/read, duplicate email and VIN rejected, vehicle needs an existing customer, deletes blocked by related rows, validation |
+| `test_appointments_repairs.py` | appointments need a real vehicle and a future time, repair must use an appointment for the same vehicle that isn't canceled or already used, UNIQUE(appointment_id) backstop, status/completion-date rules, appointment marked Completed when a repair opens |
+| `test_parts_inventory.py` | stock deducted, insufficient stock refused with nothing changed, full rollback on failure, CHECK blocks negative stock, **8 concurrent requests for 3 units never oversell**, row locking waits for other transactions, historical prices preserved after price changes |
+| `test_invoices.py` | only completed repairs, one invoice per repair, total = labor + historical parts, totals match direct SQL, payment updates, invoiced repairs locked, void rules |
+| `test_reports.py` | dashboard counts, low stock, revenue, workload, customer spend and top parts all checked against direct SQL |
+| `test_security.py` | sign-in required, CSRF on forms and API, API token, login throttling, no open redirects, no leaked errors, secure cookies and headers, production config checks |
+| `test_workflow.py` | the full brake-replacement demo through the real web pages, every page renders |
+
+## Security
+
+This is a staff-only tool, so the public deployment is protected with the
+smallest thing that works for a class demo (`auth.py`, no new dependencies or
+tables):
+
+- **One shared staff password** (`STAFF_PASSWORD`). Every page and API route
+  requires sign-in except `/login` and `/health`. Optional
+  `PUBLIC_READ_ONLY=1` lets visitors *view* pages without signing in, but
+  every change still requires sign-in.
+- **CSRF tokens** on every form (`{{ csrf_field() }}`) and required as the
+  `X-CSRFToken` header for API writes from a signed-in browser.
+- **JSON API from scripts:** set `API_TOKEN` and send
+  `Authorization: Bearer <API_TOKEN>`.
+- **Sessions:** signed cookie, `HttpOnly`, `SameSite=Lax`, `Secure` in
+  production, 8-hour lifetime, new session on sign-in, 5 failed sign-ins per
+  IP per 15 minutes.
+- **Startup checks:** without `FLASK_DEBUG=1` the app refuses to start unless
+  `SECRET_KEY` is a random 32+ character value and `STAFF_PASSWORD` is set.
+  Gunicorn never enables Flask's debugger.
+- **Errors** show generic pages/JSON; details go only to the server log.
+- **SQL** is parameterized throughout (`%s` placeholders); the only
+  f-strings in SQL build fixed column names or shared subqueries, never user input.
+- **Headers:** CSP, `X-Frame-Options: DENY`, `nosniff`, HSTS in production.
+- **Secrets:** `.env` is git-ignored; production secrets live only in Railway variables.
 
 ## Deploying to Railway
 
-1. Create a project with a MySQL service and a service from this GitHub repo.
-2. On the Flask service, add variables referencing the MySQL service: `DB_HOST=${{MySQL.MYSQLHOST}}`, `DB_PORT=${{MySQL.MYSQLPORT}}`, `DB_USER=${{MySQL.MYSQLUSER}}`, `DB_PASSWORD=${{MySQL.MYSQLPASSWORD}}`, `DB_NAME=${{MySQL.MYSQLDATABASE}}`, plus a real `SECRET_KEY`.
-3. Railway picks up the `Procfile` and runs Gunicorn.
-4. Load the tables into the Railway MySQL database using its assigned database name. The included schema.sql selects `auto_repair_db`, so adapt the CREATE DATABASE/USE statements for Railway before executing it there. Load seed.sql only if sample data is appropriate and the database is empty.
-5. Hit `/health` on the deployed URL to confirm.
+Detailed, click-by-click steps are in [DEPLOYMENT.md](DEPLOYMENT.md). In short:
+
+1. Railway project with a **MySQL** service and a service from this GitHub repo.
+2. On the app service, set variables: `DB_HOST=${{MySQL.MYSQLHOST}}`,
+   `DB_PORT=${{MySQL.MYSQLPORT}}`, `DB_USER=${{MySQL.MYSQLUSER}}`,
+   `DB_PASSWORD=${{MySQL.MYSQLPASSWORD}}`, `DB_NAME=${{MySQL.MYSQLDATABASE}}`,
+   plus `SECRET_KEY` and `STAFF_PASSWORD`. Don't set `FLASK_DEBUG`.
+3. Pre-deploy command: `python scripts/init_db.py --if-empty`. This creates
+   the tables and sample data in Railway's database (named `railway`, not
+   `auto_repair_db`) on the first deploy and does nothing after that.
+4. Start command comes from the `Procfile` (Gunicorn). Health check path: `/health`.
+5. Generate a public domain, sign in, and run the checklist in [DEMO.md](DEMO.md).
 
 ## Features
 
@@ -156,7 +242,8 @@ defense; these rules need data from more than one row, so the app checks them:
 | Parts inventory (low stock `?low=1`), restock | `/parts/`, `/parts/new`, `/parts/<id>/edit`, `POST /parts/<id>/restock` |
 | Mechanics | `/mechanics/`, `/mechanics/new`, `/mechanics/<id>/edit` |
 | Reports | `/reports/` |
-| Health check | `/health` |
+| Staff sign-in / sign-out | `/login`, `POST /logout` |
+| Health check (public) | `/health` |
 
 ### JSON API
 
@@ -178,6 +265,10 @@ and `parts`. Fields are the column names from the schema. Plus:
 | DELETE | `/api/invoices/<id>` | void an unpaid invoice |
 | GET | `/api/vin/<vin>` | decode via NHTSA vPIC; 400 bad/unknown VIN, 502 service down |
 
+**Authentication:** API requests need either a signed-in browser session (plus
+the `X-CSRFToken` header for POST/PUT/DELETE) or `Authorization: Bearer <API_TOKEN>`.
+Without either, the API returns `401 {"error": "Sign-in required."}`.
+
 Errors: `400 {"errors": {field: message}}` for invalid input or a referenced
 record that doesn't exist, `404 {"error": ...}`, and `409 {"error": ...}` for
 duplicates, blocked deletes, and business-rule conflicts. Dates are
@@ -188,6 +279,7 @@ Example:
 
 ```bash
 curl -X POST http://localhost:5000/api/repairs/7/parts \
+  -H "Authorization: Bearer $API_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"part_id": 10, "quantity": 2}'
 ```
@@ -196,6 +288,7 @@ curl -X POST http://localhost:5000/api/repairs/7/parts \
 
 ```
 app.py              Flask app, dashboard, health check, error handlers, template filters
+auth.py             Staff sign-in, CSRF, session/cookie settings, security headers
 db.py               Connection pool + query/execute/transaction helpers, MySQL error messages
 models.py           All SQL: CRUD per table, parts/stock and invoice transactions, reports
 validation.py       Input validation for each table (forms and JSON)
@@ -205,8 +298,27 @@ routes/             HTML blueprints (appointments, repairs, invoices, customers,
 templates/          Jinja2 templates (base.html is the layout, _macros.html has form helpers)
 static/css, js      Styles and scripts
 sql/                schema.sql, seed.sql and queries.sql
+scripts/init_db.py  Load schema/seed into any database name (local or Railway)
+tests/              pytest suite (runs against a separate auto_repair_test database)
 Procfile            Gunicorn start command for Railway
+DEPLOYMENT.md       Step-by-step Railway deployment
+DEMO.md             Final demo script and hosted verification checklist
 ```
+
+## Design notes
+
+These are implementation decisions worth mentioning in the final report. Compare them with your
+original conceptual design and note any that differ:
+
+- Invoice totals and parts charges are computed by query, not stored as columns.
+- `repair_part.unit_price_at_use` records the price at the time of use (historical pricing).
+- `repair_order.appointment_id` is NOT NULL and UNIQUE: every repair order comes from exactly one appointment.
+- Opening a repair order marks its appointment `Completed` in the same transaction.
+- Adding the same part twice to one repair increases that line's quantity and keeps the first price
+  (the primary key is (`repair_id`, `part_id`)).
+- Rules spanning several rows (appointment must match the repair's vehicle, invoiced repairs are
+  locked, stock can't go negative under concurrency) are enforced in `models.py` with
+  `SELECT ... FOR UPDATE` transactions; the database constraints are the final safety net.
 
 ## AI use disclosure
 
@@ -215,3 +327,7 @@ Procfile            Gunicorn start command for Railway
 - Sprint 1 example SQL scripts and local-configuration/README edits drafted with ChatGPT; verify against finalized relational schema and review before committing.
 - Updating the routes, validation and templates for the eight-table schema, models.py, and the JSON API (routes/api.py) generated with Claude Code, then tested against a fresh database built from the committed SQL scripts.
 - Sprint 2 features (appointments, mechanics, parts inventory and repair parts, invoicing, reports, VIN lookup, and their API routes) generated with Claude Code, then tested against a fresh database built from the committed SQL scripts.
+- Sprint 3 work (automated test suite in `tests/`, staff sign-in and CSRF protection in `auth.py`,
+  production configuration checks, `scripts/init_db.py`, the transactional invoice check in
+  `models.update_repair`, print/mobile CSS, and the README/DEPLOYMENT/DEMO documentation) generated
+  with Claude, then reviewed by the team. The test suite was run against MySQL 8.0.

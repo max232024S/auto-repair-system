@@ -1,6 +1,8 @@
 """Shared error handling for the HTML routes."""
+from urllib.parse import urlsplit
+
 import mysql.connector
-from flask import flash
+from flask import flash, request
 
 import db
 import models
@@ -37,3 +39,12 @@ def try_action(action, success_message):
         return False
     flash(success_message, "success")
     return True
+
+
+def back_url(default):
+    """Where to send the user after a button POST: the page they came from if
+    it's on this site, otherwise `default`. Never redirects off-site."""
+    ref = urlsplit(request.referrer or "")
+    if ref.netloc and ref.netloc == request.host and ref.path.startswith("/"):
+        return ref.path + (f"?{ref.query}" if ref.query else "")
+    return default

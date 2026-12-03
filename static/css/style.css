@@ -2,3 +2,27 @@
 body {
   background-color: #f8f9fa;
 }
+
+/* Narrow screens: let wide tables scroll sideways instead of stretching the page. */
+@media (max-width: 767.98px) {
+  main table.table {
+    display: block;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+}
+
+/* Printing (e.g. an invoice): just the document, no navigation or messages. */
+@media print {
+  nav.navbar,
+  .alert,
+  .d-print-none {
+    display: none !important;
+  }
+  body {
+    background: #fff;
+  }
+  main .border {
+    border: 0 !important;
+  }
+}

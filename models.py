@@ -454,14 +454,20 @@ def create_repair(v):
 
 
 def update_repair(repair_id, v):
-    db.execute(
-        """UPDATE repair_order
-           SET vehicle_id = %s, mechanic_id = %s, appointment_id = %s, description = %s,
-               status = %s, date_opened = %s, date_completed = %s, labor_cost = %s
-           WHERE repair_id = %s""",
-        (v["vehicle_id"], v["mechanic_id"], v["appointment_id"], v["description"], v["status"],
-         v["date_opened"], v["date_completed"], v["labor_cost"], repair_id),
-    )
+    # Re-check the invoice inside the transaction with the row locked:
+    # create_invoice locks the same row, so an invoice can't be issued between
+    # check_repair_refs() and this UPDATE and end up with a changed total.
+    with db.transaction() as cur:
+        _lock_uninvoiced_repair(cur, repair_id, "This repair order has been invoiced. "
+                                                "Void the invoice before editing it.")
+        cur.execute(
+            """UPDATE repair_order
+               SET vehicle_id = %s, mechanic_id = %s, appointment_id = %s, description = %s,
+                   status = %s, date_opened = %s, date_completed = %s, labor_cost = %s
+               WHERE repair_id = %s""",
+            (v["vehicle_id"], v["mechanic_id"], v["appointment_id"], v["description"], v["status"],
+             v["date_opened"], v["date_completed"], v["labor_cost"], repair_id),
+        )
 
 
 def delete_repair(repair_id):
@@ -469,6 +475,11 @@ def delete_repair(repair_id):
 
 
 def _lock_repair_for_parts(cur, repair_id):
+    _lock_uninvoiced_repair(cur, repair_id, "This repair order has been invoiced, so its parts can't change. "
+                                            "Void the invoice first.")
+
+
+def _lock_uninvoiced_repair(cur, repair_id, invoiced_message):
     """Lock the repair row and refuse changes once it's been invoiced."""
     cur.execute(
         """SELECT ro.repair_id, i.invoice_id FROM repair_order AS ro
@@ -480,8 +491,7 @@ def _lock_repair_for_parts(cur, repair_id):
     if row is None:
         raise RuleError("That repair order doesn't exist.")
     if row["invoice_id"] is not None:
-        raise RuleError("This repair order has been invoiced, so its parts can't change. "
-                        "Void the invoice first.")
+        raise RuleError(invoiced_message)
 
 
 def add_part_to_repair(repair_id, part_id, quantity):

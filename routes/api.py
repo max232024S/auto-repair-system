@@ -200,6 +200,8 @@ def _save_repair(repair_id=None):
             models.update_repair(repair_id, values)
     except mysql.connector.Error as err:
         return None, _db_error(err)
+    except models.RuleError as err:  # e.g. invoiced in the meantime
+        return None, _error(409, err.message)
     return repair_id, None
 
 

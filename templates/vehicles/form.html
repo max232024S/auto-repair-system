@@ -7,7 +7,7 @@
 {% if not customers %}
   <div class="alert alert-warning">Add a <a href="{{ url_for('customers.create') }}">customer</a> first. Every vehicle needs an owner.</div>
 {% endif %}
-<form method="post" class="bg-white p-4 rounded border" style="max-width: 600px" novalidate>
+<form method="post" class="bg-white p-4 rounded border" style="max-width: 600px" novalidate>{{ csrf_field() }}
   {{ m.select('customer_id', 'Owner', values, errors, customers, placeholder='Choose an owner...') }}
   {{ m.input('vin', 'VIN', values, errors, maxlength=17, extra='style="text-transform: uppercase"') }}
   <div class="d-flex align-items-center gap-2 mb-3" style="margin-top: -0.5rem">

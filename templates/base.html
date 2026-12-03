@@ -15,7 +15,8 @@
         <span class="navbar-toggler-icon"></span>
       </button>
       <div class="collapse navbar-collapse" id="nav">
-        <ul class="navbar-nav ms-auto">
+        <ul class="navbar-nav ms-auto align-items-lg-center">
+          {% if is_signed_in() or config.PUBLIC_READ_ONLY %}
           {% for endpoint, label in [('appointments.index', 'Appointments'), ('repairs.index', 'Repairs'),
                                      ('invoices.index', 'Invoices'), ('customers.index', 'Customers'),
                                      ('vehicles.index', 'Vehicles'), ('parts.index', 'Parts'),
@@ -25,6 +26,18 @@
                href="{{ url_for(endpoint) }}">{{ label }}</a>
           </li>
           {% endfor %}
+          {% endif %}
+          {% if session.get('staff') %}
+          <li class="nav-item ms-lg-3">
+            <form method="post" action="{{ url_for('auth.logout') }}" class="d-inline">{{ csrf_field() }}
+              <button type="submit" class="btn btn-sm btn-outline-light">Sign out</button>
+            </form>
+          </li>
+          {% elif not config.AUTH_DISABLED and request.endpoint != 'auth.login' %}
+          <li class="nav-item ms-lg-3">
+            <a class="btn btn-sm btn-outline-light" href="{{ url_for('auth.login') }}">Staff sign-in</a>
+          </li>
+          {% endif %}
         </ul>
       </div>
     </div>

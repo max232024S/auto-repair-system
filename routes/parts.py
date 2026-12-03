@@ -1,7 +1,7 @@
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 
 import models
-from routes.helpers import try_action, try_save
+from routes.helpers import back_url, try_action, try_save
 from validation import validate_part, validate_restock
 
 bp = Blueprint("parts", __name__, url_prefix="/parts")
@@ -63,7 +63,7 @@ def restock(part_id):
     else:
         try_action(lambda: models.restock_part(part_id, values["quantity"]),
                    f"Added {values['quantity']} to {part['part_name']}.")
-    return redirect(request.referrer or url_for(".index"))
+    return redirect(back_url(url_for(".index")))
 
 
 @bp.route("/<int:part_id>/delete", methods=["POST"])

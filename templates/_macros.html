@@ -37,7 +37,7 @@
 
 {% macro delete_button(action, what) %}
 <form method="post" action="{{ action }}" class="d-inline"
-      onsubmit="return confirm('Delete this {{ what }}? This cannot be undone.');">
+      onsubmit="return confirm('Delete this {{ what }}? This cannot be undone.');">{{ csrf_field() }}
   <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
 </form>
 {% endmacro %}
@@ -45,7 +45,7 @@
 {# A one-click POST button, optionally with a confirm() prompt and hidden fields. #}
 {% macro post_button(action, label, style="outline-secondary", confirm_text=none, fields={}) %}
 <form method="post" action="{{ action }}" class="d-inline"
-      {% if confirm_text %}onsubmit="return confirm('{{ confirm_text }}');"{% endif %}>
+      {% if confirm_text %}onsubmit="return confirm('{{ confirm_text }}');"{% endif %}>{{ csrf_field() }}
   {% for name, value in fields.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
   <button type="submit" class="btn btn-sm btn-{{ style }}">{{ label }}</button>
 </form>

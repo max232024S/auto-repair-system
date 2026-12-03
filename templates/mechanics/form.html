@@ -4,7 +4,7 @@
 {% block content %}
 <h1 class="mb-3">{{ title }}</h1>
 {{ m.form_error(errors) }}
-<form method="post" class="bg-white p-4 rounded border" style="max-width: 600px" novalidate>
+<form method="post" class="bg-white p-4 rounded border" style="max-width: 600px" novalidate>{{ csrf_field() }}
   <div class="row">
     <div class="col-md-6">{{ m.input('first_name', 'First name', values, errors, maxlength=50) }}</div>
     <div class="col-md-6">{{ m.input('last_name', 'Last name', values, errors, maxlength=50) }}</div>

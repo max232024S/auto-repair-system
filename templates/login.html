@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Staff sign-in{% endblock %}
+{% block content %}
+<div class="mx-auto" style="max-width: 380px">
+  <h1 class="h3 mb-3">Staff sign-in</h1>
+  <p class="text-muted small">This is the shop's internal system. Sign in with the staff password to continue.</p>
+  {% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
+  <form method="post" action="{{ url_for('auth.login') }}" class="bg-white p-4 rounded border">{{ csrf_field() }}
+    <input type="hidden" name="next" value="{{ next_url }}">
+    <div class="mb-3">
+      <label for="password" class="form-label">Staff password</label>
+      <input type="password" id="password" name="password" class="form-control" required autofocus
+             autocomplete="current-password">
+    </div>
+    <button type="submit" class="btn btn-primary w-100">Sign in</button>
+  </form>
+</div>
+{% endblock %}

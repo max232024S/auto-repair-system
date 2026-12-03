@@ -6,12 +6,17 @@ from decimal import Decimal
 from dotenv import load_dotenv
 from flask import Flask, jsonify, render_template, request
 from flask.json.provider import DefaultJSONProvider
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 # override=True so .env wins over stale vars already in the terminal
 # (VS Code's python.terminal.useEnvFile injects .env when a terminal opens).
 # No-op on Railway since there's no .env file there.
-load_dotenv(override=True)
+# Skipped under the test suite, which points DB_NAME at a separate test database
+# and must not have it overwritten by the developer's .env.
+if os.getenv("AUTO_REPAIR_TESTING") != "1":
+    load_dotenv(override=True)
 
+import auth  # noqa: E402
 import db  # noqa: E402  (import after env is loaded)
 import models  # noqa: E402
 from routes import (  # noqa: E402
@@ -34,8 +39,13 @@ class JSONProvider(DefaultJSONProvider):
 
 app = Flask(__name__)
 app.json = JSONProvider(app)
-app.config["SECRET_KEY"] = os.getenv("SECRET_KEY", "dev-only-change-me")
 logging.basicConfig(level=logging.INFO)
+# Railway terminates HTTPS at its proxy; trust one hop of X-Forwarded-* so
+# request.remote_addr / request.scheme reflect the real client.
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+# SECRET_KEY, sign-in, CSRF, cookie and header settings (see auth.py).
+# Raises at startup if production is missing SECRET_KEY / STAFF_PASSWORD.
+auth.configure(app, os.environ)
 
 for blueprint in (customers, vehicles, appointments, repairs, invoices, parts, mechanics, reports, api):
     app.register_blueprint(blueprint.bp)
@@ -94,6 +104,13 @@ def method_not_allowed(e):
     return e
 
 
+@app.errorhandler(413)
+def too_large(e):
+    if _wants_json():
+        return jsonify(error="Request body too large"), 413
+    return e
+
+
 @app.errorhandler(500)
 def server_error(e):
     if _wants_json():
@@ -102,4 +119,6 @@ def server_error(e):
 
 
 if __name__ == "__main__":
+    # Local development only. Production runs under Gunicorn (Procfile), where
+    # Flask's debugger is never enabled.
     app.run(debug=os.getenv("FLASK_DEBUG") == "1", port=int(os.getenv("PORT", "5000")))
